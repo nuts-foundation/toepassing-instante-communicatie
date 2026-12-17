@@ -1,11 +1,12 @@
 ## 🏗️ Toepassing instante communicatie
 
-**Versie: 0.2.2**
+**Versie: 0.3.0**
 
 ### Changelog
 
 | Versie | Datum | Wijziging |
 | --- | --- | --- |
+| 0.3.0 | 2026-12-17 | Eén Matrix-ID per zorgverlener per zorgaanbieder vastgelegd (sectie 3). Het Matrix-adres van een zorgverlener staat in mCSD voortaan in `PractitionerRole.telecom` en niet meer in `Practitioner.telecom`; voorbeelden, lookup en migratieprotocol daarop aangepast (sectie 7). Beschreven dat een applicatie van een andere leverancier geen tweede Matrix-ID aanmaakt, maar als client werkt op de homeserver waar het Matrix-ID thuishoort |
 | 0.2.2 | 2026-09-04 | Sectie 7 bijgewerkt naar de actuele richting van GF Adressering: centraal LRZa zonder persoonsgegevens, per zorgorganisatie een Endpoint naar het eigen mCSD endpoint met de zorgverleners en hun Matrix-adressen; infobox dat GF Adressering nog in ontwikkeling is |
 | 0.2.1 | 2026-09-04 | Notitie toegevoegd dat de GF Pseudonimisering (PRS) wordt herontworpen; sectie Pseudonimisering/PRS en de pseudo-BSN in de invite-context gemarkeerd als te herzien |
 | 0.2.0 | 2026-02-10 | UC9 toegevoegd: Gebruiker Verwijderen (kick uit Room/Space) |
@@ -119,6 +120,15 @@ Er zijn twee niveaus van verwijdering, overeenkomend met de Matrix Space/Room hi
   - **RelatedPersons (bijv. mantelzorgers)**: Gebruik email + wachtwoord + 2FA via zorgplatform. Het email-adres wordt gebruikt als 3PID voor identificatie.
   - **Cliënten**: Optioneel onboarded; kunnen lokale Matrix accounts hebben gebaseerd op email. Het email-adres wordt gebruikt als 3PID voor identificatie.
 
+#### 🆔 Eén Matrix-ID per zorgverlener per zorgaanbieder
+
+Een zorgverlener heeft per zorgaanbieder precies één Matrix-ID. Het Matrix-ID hoort bij de aanstelling, dus bij de combinatie van zorgverlener en zorgaanbieder (URA-nummer), en niet bij de persoon alleen of bij een applicatie.
+
+- **Eén zorgaanbieder, één Matrix-ID.** Het Matrix-ID staat op de homeserver die de zorgaanbieder heeft gekozen (zie Homeserver Toewijzing). Meerdere rollen bij dezelfde zorgaanbieder delen dat ene Matrix-ID.
+- **Meerdere zorgaanbieders, meerdere Matrix-ID's.** Wie voor meerdere zorgaanbieders werkt, heeft per zorgaanbieder een eigen Matrix-ID, net als een e-mailadres per werkgever. Wie bij drie zorgaanbieders werkt, heeft er drie. Dat geldt ook als die zorgaanbieders dezelfde leverancier hebben. De gesprekken van de ene zorgaanbieder blijven zo gescheiden van die van de andere.
+- **Een tweede applicatie maakt geen tweede Matrix-ID aan.** Gebruikt de zorgverlener voor dezelfde zorgaanbieder een applicatie van een andere leverancier dan de leverancier van de homeserver, dan gebruikt die applicatie het bestaande Matrix-ID uit het adresboek (mCSD). De applicatie werkt dan als client op de homeserver waar het Matrix-ID thuishoort (zie Zorgverlener Lokalisatieproces in sectie 7).
+- **Vindbaar per aanstelling.** Het Matrix-ID staat in mCSD in `PractitionerRole.telecom`: de PractitionerRole verbindt de zorgverlener met de zorgaanbieder (zie sectie 7). Wie een zorgverlener uitnodigt, nodigt het Matrix-ID uit dat hoort bij de zorgaanbieder namens wie de zorgverlener deelneemt.
+
 #### 🔄 3PID Identificatie voor Zorgverleners
 
 Voor zorgverleners (Practitioners) is het essentieel dat vanuit hun Matrix ID de bijbehorende mCSD FHIR resource URL kan worden achterhaald. Dit is nodig om het CareTeam correct te kunnen vullen met de juiste FHIR resource referenties voor implementaties die met FHIR werken.
@@ -135,7 +145,7 @@ Zorgverleners worden daarom in Matrix geïdentificeerd met zowel hun Matrix ID a
 - **URA-nummer**: Identificeert de zorgorganisatie waar de zorgverlener werkzaam is
 - **Rolcode**: Geeft aan welke (beroeps-)rol de zorgverlener vervult bij de zorgaanbieder (conform FHIR PractitionerRole)
 
-Een zorgverlener kan meerdere rollen hebben bij dezelfde of verschillende organisaties, wat resulteert in meerdere PractitionerRole resources en bijbehorende 3PID combinaties.
+Een zorgverlener kan meerdere rollen hebben, wat resulteert in meerdere PractitionerRole resources. Rollen bij dezelfde zorgaanbieder horen bij hetzelfde Matrix-ID: dat account heeft één UZI-nummer en één URA-nummer als 3PID, en per rol een rolcode. Rollen bij een andere zorgaanbieder horen bij het Matrix-ID van die zorgaanbieder, met het URA-nummer van die zorgaanbieder. Een Matrix-ID heeft dus nooit meer dan één URA-nummer als 3PID.
 
 **Voorbeeld van 3PID toevoeging:**
 ```json
@@ -183,12 +193,12 @@ Deze methode zorgt voor een betere interoperabiliteit en vertrouwen tussen versc
   - Voor **Zorgverleners**: Na succesvolle authenticatie is het UZI-nummer en URA-nummer, en mogelijk de rolcode bekend. Op basis van het URA-nummer wordt opgezocht wat het mCSD adres van de zorgaanbieder is:
     1. Zoek op waar de mCSD van het URA-nummer staat (nu is dat met NUTS discovery)
     2. Als de gebruiker bij een ander mCSD staat:
-      - Zoek de resource op in dat externe mCSD
-      - Als die daar geen matrix-id heeft stopt het proces daar
+      - Zoek in dat externe mCSD de PractitionerRole van de zorgverlener bij deze zorgaanbieder op
+      - Als die daar geen matrix-id heeft stopt het proces daar; er wordt geen tweede matrix-id aangemaakt
       - Als die wel bestaat, gebruik die gevonden matrix-id
     3. Als de mCSD omgeving de eigen is:
-      - Kijk in de eigen mCSD database of deze al een matrix-account heeft
-      - Zo niet, maak dan een matrix-id aan met als 3PID de UZI, URA en eventueel rolcode
+      - Kijk in de eigen mCSD database of de zorgverlener bij deze zorgaanbieder al een matrix-account heeft (een PractitionerRole met een Matrix-adres)
+      - Zo niet, maak dan een matrix-id aan met als 3PID de UZI, URA en eventueel rolcode, en leg het vast in `PractitionerRole.telecom`
   - Voor **RelatedPersons** (bijv. mantelzorgers) en **Cliënten** worden identiteiten verschaft door het zorgplatform.
   - Een enkele IdentityServer per homeserver (vereist door Matrix spec).
 
@@ -408,9 +418,12 @@ Zorgverleners loggen in met de IdP van hun zorgorganisatie. Na succesvolle authe
 2. Wordt bepaald of de mCSD van de zorgaanbieder wordt beheerd door de huidige leverancier
 3. Afhankelijk van wie de mCSD beheert:
   - Indien de mCSD niet door de huidige leverancier wordt beheerd:
-    - Wordt door middel van mCSD de zorgverlener opgezocht
+    - Wordt door middel van mCSD de PractitionerRole van de zorgverlener bij deze zorgaanbieder opgezocht
     - Indien de account niet bestaat, kan de zorgverlener enkel naar de omgeving van de zorgaanbieder worden verwezen om een matrix identiteit te krijgen
-  - Indien de mCSD door de huidige leverancier wordt beheerd kan automatisch een account worden aangemaakt
+    - Indien de account wel bestaat, maakt de huidige leverancier geen tweede Matrix-ID aan; de applicatie werkt als client op de homeserver van dat Matrix-ID (zie Zorgverlener Lokalisatieproces in sectie 7)
+  - Indien de mCSD door de huidige leverancier wordt beheerd kan automatisch een account worden aangemaakt, tenzij de zorgverlener bij deze zorgaanbieder al een Matrix-ID heeft
+
+De onboarding levert per zorgaanbieder één Matrix-ID op (zie sectie 3). Logt dezelfde zorgverlener in namens een andere zorgaanbieder, dan wordt deze logica voor dat URA-nummer opnieuw doorlopen en hoort daar een eigen Matrix-ID bij.
 
 *Vooralsnog gaan we er van uit dat de mCSD door dezelfde leverancier wordt geleverd als de homeserver.*
 
@@ -478,7 +491,8 @@ Vooralsnog is het LRZa nog niet in staat deze gegevens te verwerken, daarom word
 
 - **FHIR mCSD Resource Gebruik**:
   - Het mCSD endpoint van de zorgorganisatie bevat de adresseringsgegevens van haar zorgverleners, inclusief hun Matrix-adressen. Deze gegevens staan niet in het LRZa.
-  - Matrix adressen worden opgeslagen in de telecom array van Practitioner, Patient en RelatedPerson resources.
+  - Het Matrix-adres van een zorgverlener staat in de telecom array van de PractitionerRole en niet in die van de Practitioner. Het adres hoort bij de aanstelling bij een zorgaanbieder (zie sectie 3): het mCSD endpoint van elke zorgaanbieder waarvoor de zorgverlener werkt bevat een eigen PractitionerRole met het Matrix-adres voor die zorgaanbieder. Heeft een zorgverlener bij dezelfde zorgaanbieder meerdere PractitionerRoles, dan bevatten die hetzelfde Matrix-adres.
+  - Matrix adressen van cliënten en gerelateerde personen worden opgeslagen in de telecom array van Patient en RelatedPerson resources.
   - Applicaties gebruiken mCSD om zorgverleners en services op te zoeken op functie of locatie.
   - Tijdens identificatie en onboarding worden het UZI-nummer, URA-nummer en rolcode(s) als 3PIDs aan het Matrix-gebruikersaccount gekoppeld.
 
@@ -531,7 +545,20 @@ Vooralsnog is het LRZa nog niet in staat deze gegevens te verwerken, daarom word
          "system": "email",
          "value": "dr.janssen@hospital-a.nl",
          "use": "work"
-       },
+       }
+     ]
+   }
+```
+
+3. **PractitionerRole** - Koppelt zorgverleners aan organisaties met rollen en bevat het Matrix-adres van de zorgverlener bij die organisatie
+```json
+   {
+     "resourceType": "PractitionerRole",
+     "id": "df54b889-d6f5-4d89-993f-2af7950ea83b",
+     "practitioner": {"reference": "Practitioner/6a6b85e9-f7d8-4b62-8dc5-94f00b1d6594"},
+     "organization": {"reference": "Organization/07d91b7d-eb06-47ef-b077-28e0d274c161"},
+     "code": [{"coding": [{"system": "http://snomed.info/sct", "code": "158965000", "display": "Medical practitioner"}]}],
+     "telecom": [
        {
          "system": "other",
          "value": "@dr.janssen:matrix.hospital-a.nl",
@@ -544,17 +571,6 @@ Vooralsnog is het LRZa nog niet in staat deze gegevens te verwerken, daarom word
          ]
        }
      ]
-   }
-```
-
-3. **PractitionerRole** - Koppelt zorgverleners aan organisaties met rollen
-```json
-   {
-     "resourceType": "PractitionerRole",
-     "id": "df54b889-d6f5-4d89-993f-2af7950ea83b",
-     "practitioner": {"reference": "Practitioner/6a6b85e9-f7d8-4b62-8dc5-94f00b1d6594"},
-     "organization": {"reference": "Organization/07d91b7d-eb06-47ef-b077-28e0d274c161"},
-     "code": [{"coding": [{"system": "http://snomed.info/sct", "code": "158965000", "display": "Medical practitioner"}]}]
    }
 ```
 
@@ -639,12 +655,12 @@ Vooralsnog is het LRZa nog niet in staat deze gegevens te verwerken, daarom word
 
 Voor het correct identificeren van Matrix-gerelateerde contactinformatie worden de volgende extension waarden gebruikt:
 
-- **matrix-messaging**: Voor individuele Matrix user IDs (@gebruiker:homeserver.nl)
+- **matrix-messaging**: Voor individuele Matrix user IDs (@gebruiker:homeserver.nl). Voor zorgverleners op `PractitionerRole.telecom`, voor cliënten en gerelateerde personen op `Patient.telecom` en `RelatedPerson.telecom`
 - **matrix-homeserver**: Voor homeserver adressen (homeserver.nl) op organisatie niveau
 
 **Lookup Proces:**
 
-1. **Directe gebruiker lookup**: Zoek in mCSD naar Practitioner/Patient/RelatedPerson resources met telecom entries die matrix-messaging extensions bevatten
+1. **Directe gebruiker lookup**: Zoek in mCSD naar PractitionerRole/Patient/RelatedPerson resources met telecom entries die matrix-messaging extensions bevatten
 2. **Homeserver identificatie**: Bepaal de homeserver via de Organization resource of extraheer uit de Matrix user ID
 3. **Cross-referencing**: Gebruik UZI/URA nummers als 3PIDs voor identiteitsverificatie en reverse lookup
 #### 🔄 Zorgverlener Lokalisatieproces
@@ -652,13 +668,15 @@ Voor het correct identificeren van Matrix-gerelateerde contactinformatie worden 
 - **Netwerkcommunicatie Flow voor Zorgverleners**:
   1. Zorgverlener logt in via de IdP van hun zorgaanbieder
   2. Op basis van het URA-nummer van de zorgaanbieder wordt het mCSD endpoint bepaald
-  3. Applicatie zoekt naar de zorgverlener in mCSD
-  4. mCSD verschaft de homeserver en identiteitsinformatie
+  3. Applicatie zoekt in mCSD naar de PractitionerRole van de zorgverlener bij deze zorgaanbieder
+  4. mCSD verschaft de homeserver en identiteitsinformatie, waaronder het Matrix-ID uit `PractitionerRole.telecom`
   5. Twee scenario's:
     - **Optie 1**: Homeserver behoort tot de huidige leverancier
       - Gebruikersdata is al gesynchroniseerd of kan worden opgehaald via standaard integratie (Application Service, aka AS)
     - **Optie 2**: Homeserver behoort tot een andere leverancier
+      - De applicatie maakt geen tweede Matrix-ID aan op de eigen homeserver, maar werkt als client op de homeserver waar het Matrix-ID thuishoort
       - Gebruikersdata moet worden opgevraagd tijdens de sessie via client-server API
+      - De stappen hiervoor (clientregistratie, aanmelden en sessie) worden nog uitgewerkt, zie de openstaande punten
   6. Bij nieuwe Practitioner accounts:
     - Configureer het UZI-nummer, URA-nummer en rolcode(s) als 3PIDs via de Matrix Identity Server API
     - Dit vergemakkelijkt reverse-lookup en identiteitsverificatie.
@@ -675,11 +693,12 @@ Voor het correct identificeren van Matrix-gerelateerde contactinformatie worden 
 #### 🔁 Migratieprotocol
 
 - **Wanneer zorgaanbieder van leverancier wisselt**:
-  1. Zorgaanbieder publiceert nieuw mCSD endpoint bij andere leverancier, of updatet bestaande mCSD database met nieuwe homeserver adressen als Endpoints van de PractitionerRole
+  1. Zorgaanbieder publiceert nieuw mCSD endpoint bij andere leverancier, of werkt de bestaande mCSD database bij met het nieuwe homeserver adres en de nieuwe Matrix-adressen van de zorgverleners in `PractitionerRole.telecom`
   2. Huidige leverancier observeert de wijziging en voor gebruikers die actief waren in hun homeserver maar nu elders toegewezen zijn:
     - Nodigt de nieuwe identiteit uit voor alle relevante rooms
     - Deactiveert het huidige account met Matrix [account deactivation API](https://spec.matrix.org/v1.14/client-server-api/#post_matrixclientv3accountdeactivate)
   3. 3PIDs (UZI-nummer, URA-nummer en rolcode) worden gebruikt om de identiteit te verifiëren tijdens de migratie, waarbij de combinatie van deze identifiers zorgt voor unieke identificatie van zorgverleners en hun specifieke rollen.
+  4. Tijdens de migratie bestaan het oude en het nieuwe Matrix-ID tijdelijk naast elkaar; na het deactiveren van het oude account geldt weer één Matrix-ID per zorgverlener per zorgaanbieder. De migratie raakt alleen de Matrix-ID's bij de zorgaanbieder die wisselt: een Matrix-ID van dezelfde zorgverlener bij een andere zorgaanbieder blijft ongewijzigd.
 
 ---
 
@@ -705,4 +724,5 @@ Voor het correct identificeren van Matrix-gerelateerde contactinformatie worden 
 ```
 "connectionType": {"system": "http://terminology.hl7.org/CodeSystem/endpoint-connection-type", "code": "hl7-fhir-rest"}
 ```
+- [ ] **Verbinden met een remote homeserver**: een applicatie waarvan de gebruiker een Matrix-ID heeft op de homeserver van een andere leverancier, werkt als client op die homeserver en maakt geen tweede Matrix-ID aan (zie sectie 3 en het Zorgverlener Lokalisatieproces in sectie 7). De stappen (discovery, clientregistratie, aanmelden, sessie), wat elke homeserver daarvoor moet aanbieden en het vertrouwen in de clientregistratie moeten nog worden uitgewerkt; zie [issue 14](https://github.com/nuts-foundation/toepassing-instante-communicatie/issues/14).
 - [ ] **Herontwerp GF Pseudonimisering (PRS)**: de sectie Pseudonimisering/PRS, de pseudo-BSN in de invite-context en het Patient-voorbeeld in sectie 7 zijn gebaseerd op het oude PRS-model (omwisselbaar pseudoniem-token). Herzien zodra het nieuwe ontwerp (OPRF met blinding, zonder omwisseling naar BSN) definitief is; zie de notitie in de sectie Pseudonimisering/PRS.

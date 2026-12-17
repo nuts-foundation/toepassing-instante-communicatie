@@ -329,10 +329,11 @@ Nederlandse Aanpak               Duitse Aanpak
 │  3. Ontvang mCSD endpoint URL                               │
 │                      │                                      │
 │                      ▼                                      │
-│  4. Query mCSD: GET /Practitioner?identifier=uzi|123        │
+│  4. Query mCSD:                                             │
+│     GET /PractitionerRole?practitioner.identifier=uzi|123   │
 │                      │                                      │
 │                      ▼                                      │
-│  5. Ontvang FHIR Practitioner resource met Matrix ID        │
+│  5. Ontvang FHIR PractitionerRole resource met Matrix ID    │
 │     {                                                       │
 │       "telecom": [{                                         │
 │         "system": "other",                                  │
@@ -348,8 +349,8 @@ Nederlandse Aanpak               Duitse Aanpak
 
 **FHIR Resources voor adressering:**
 - `Organization.telecom` → Homeserver adres
-- `Practitioner.telecom` → Matrix user ID
 - `PractitionerRole` → Koppeling persoon-organisatie-rol
+- `PractitionerRole.telecom` → Matrix user ID (één per zorgverlener per zorgaanbieder)
 
 **Voordelen:**
 - Rijk datamodel (FHIR)
